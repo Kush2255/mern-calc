@@ -1,0 +1,165 @@
+dir
+
+cd C:\mern-calc\backend
+
+npm install
+
+cd C:\mern-calc\backend
+
+npm start
+
+
+new terminal frontend
+----------------------
+
+dir C:\mern-calc\frontend
+
+cd C:\mern-calc\frontend\my-app
+
+npm install
+
+npm start
+
+
+
+from scrap
+------------------
+
+
+npm install express mongoose cors
+
+
+server.js
+---------
+
+// backend/server.js
+const express = require("express");
+const mongoose = require("mongoose");
+const cors = require("cors");
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+// MongoDB connection
+mongoose.connect("mongodb://localhost:27017/mern-calc", {
+  useNewUrlParser: true,
+  useUnifiedTopology: true,
+});
+
+// Mongoose schema
+const CalcSchema = new mongoose.Schema({
+  expression: String,
+  result: String,
+});
+const Calc = mongoose.model("Calc", CalcSchema);
+
+// POST: Add calculation
+app.post("/calculate", async (req, res) => {
+  const { expression, result } = req.body;
+  const newCalc = new Calc({ expression, result });
+  await newCalc.save();
+  res.json({ message: "Calculation saved!" });
+});
+
+// GET: Fetch history
+app.get("/history", async (req, res) => {
+  const history = await Calc.find().sort({ _id: -1 }).limit(10);
+  res.json(history);
+});
+
+// Start server
+app.listen(5000, () => console.log("Backend running on http://localhost:5000"));
+
+
+
+frontend
+-----------
+
+
+cd ..
+npx create-react-app frontend
+cd frontend
+npm install axios
+
+
+App.js
+---------
+
+// frontend/src/App.js
+import React, { useState, useEffect } from "react";
+import axios from "axios";
+
+function App() {
+  const [input, setInput] = useState("");
+  const [result, setResult] = useState("");
+  const [history, setHistory] = useState([]);
+
+  const handleClick = (val) => {
+    setInput((prev) => prev + val);
+  };
+
+  const handleClear = () => {
+    setInput("");
+    setResult("");
+  };
+
+  const handleCalculate = async () => {
+    try {
+      const res = eval(input).toString();
+      setResult(res);
+
+      await axios.post("http://localhost:5000/calculate", {
+        expression: input,
+        result: res,
+      });
+
+      fetchHistory();
+    } catch (e) {
+      setResult("Error");
+    }
+  };
+
+  const fetchHistory = async () => {
+    const res = await axios.get("http://localhost:5000/history");
+    setHistory(res.data);
+  };
+
+  useEffect(() => {
+    fetchHistory();
+  }, []);
+
+  return (
+    <div style={{ textAlign: "center", marginTop: "40px" }}>
+      <h1>MERN Calculator</h1>
+      <input
+        type="text"
+        value={input}
+        readOnly
+        style={{ width: "200px", height: "40px", fontSize: "20px" }}
+      />
+      <div>
+        {[1,2,3,"+",4,5,6,"-",7,8,9,"*",0,".","=","/"].map((val) =>
+          val === "=" ? (
+            <button onClick={handleCalculate} key={val}>{val}</button>
+          ) : (
+            <button onClick={() => handleClick(val)} key={val}>{val}</button>
+          )
+        )}
+        <button onClick={handleClear}>C</button>
+      </div>
+      <h3>Result: {result}</h3>
+      <h3>History:</h3>
+      <ul>
+        {history.map((item) => (
+          <li key={item._id}>{item.expression} = {item.result}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default App;
+
+
+
